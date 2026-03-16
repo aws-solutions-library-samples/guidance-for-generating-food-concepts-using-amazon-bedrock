@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "name": "Block Open Access Policies",
+  "description": "Before any file write, checks that the change does not introduce open-to-the-world access policies such as Principal: *, Resource: *, authType: NONE, or wildcard IAM permissions that grant public access.",
+  "version": "1",
+  "when": {
+    "type": "preToolUse",
+    "toolTypes": [
+      "write"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Review the content being written. REJECT the operation if it introduces any open-to-the-world access patterns including: FunctionUrlAuthType.NONE, Principal set to '*' granting public access, S3 bucket policies with Principal '*' without conditions, IAM policies with Effect Allow and Resource '*' combined with Principal '*', or any other pattern that grants unauthenticated public access. Scoped resource wildcards for specific actions (like bedrock:InvokeModel on Resource '*') are acceptable. If an open access pattern is found, respond with ACCESS DENIED and explain why."
+  }
+}
