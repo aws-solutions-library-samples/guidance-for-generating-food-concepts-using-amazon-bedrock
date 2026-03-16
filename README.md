@@ -1,4 +1,4 @@
-# Guidance for Generating Food Concepts Using Amazon Bedrock (SO7292)
+# Guidance for Generating Food Concepts Using Amazon Bedrock
 
 ## Table of Contents
 
@@ -305,4 +305,4 @@ For any feedback, questions, or suggestions, please use the [Issues](https://git
 
 ## Authors
 
-- AWS Solutions Library
+- Charlie Coleman
