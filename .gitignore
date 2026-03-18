@@ -39,3 +39,6 @@ cdk.out/
 *.swp
 *.swo
 *~
+
+# Guidance documentation outputs
+guidance-docs/

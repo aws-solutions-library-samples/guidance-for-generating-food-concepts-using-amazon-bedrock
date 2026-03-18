@@ -50,6 +50,9 @@ export class FoodRetailStack extends cdk.Stack {
     const artifactsBucket = new s3.Bucket(this, 'ArtifactsBucket', {
       removalPolicy: cdk.RemovalPolicy.DESTROY,
       autoDeleteObjects: true,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      enforceSSL: true,
       cors: [{
         allowedMethods: [s3.HttpMethods.GET, s3.HttpMethods.PUT, s3.HttpMethods.POST],
         allowedOrigins: ['*'],
@@ -97,6 +100,11 @@ export class FoodRetailStack extends cdk.Stack {
     // ── API Gateway HTTP API (replaces Function URL) ──
     // No open Lambda resource policy — only API Gateway can invoke the function.
     // API Gateway handles POST bodies without SigV4 signing issues.
+    const apiLogGroup = new logs.LogGroup(this, 'ApiAccessLogs', {
+      retention: logs.RetentionDays.ONE_WEEK,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    })
+
     const httpApi = new apigwv2.HttpApi(this, 'HttpApi', {
       apiName: 'food-lab-api',
       defaultIntegration: new apigwv2_integrations.HttpLambdaIntegration(
@@ -105,6 +113,20 @@ export class FoodRetailStack extends cdk.Stack {
         { payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0 },
       ),
     })
+
+    const defaultStage = httpApi.defaultStage?.node.defaultChild as apigwv2.CfnStage
+    defaultStage.accessLogSettings = {
+      destinationArn: apiLogGroup.logGroupArn,
+      format: JSON.stringify({
+        requestId: '$context.requestId',
+        ip: '$context.identity.sourceIp',
+        requestTime: '$context.requestTime',
+        httpMethod: '$context.httpMethod',
+        path: '$context.path',
+        status: '$context.status',
+        responseLength: '$context.responseLength',
+      }),
+    }
 
     // ── CloudFront ──
     const apiOrigin = new origins.HttpOrigin(
@@ -134,6 +156,7 @@ export class FoodRetailStack extends cdk.Stack {
         },
       },
       httpVersion: cloudfront.HttpVersion.HTTP2,
+      minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
     })
 
     // ── Outputs ──

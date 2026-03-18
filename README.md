@@ -29,7 +29,7 @@ The application is built entirely on AWS serverless services and uses two Amazon
 
 ### Architecture
 
-The application is deployed as a single Next.js 14 application (React frontend + API routes) running inside an AWS Lambda container via Lambda Web Adapter. Amazon CloudFront serves as the global CDN, routing all traffic through an API Gateway HTTP API to the Lambda function. Amazon Cognito handles user authentication with JWT-based sign-in. Generated artifacts are stored in Amazon S3.
+The application is deployed as a single Next.js 14 application (React frontend + API routes) running inside an AWS Lambda container via Lambda Web Adapter. Amazon CloudFront serves as the global CDN with TLS 1.2+ enforcement, routing all traffic through an API Gateway HTTP API (with access logging enabled) to the Lambda function. Amazon Cognito handles user authentication with JWT-based sign-in. Generated artifacts are stored in Amazon S3 with all public access blocked and enforced SSL.
 
 ![Architecture Diagram](assets/images/thefoodlabarchitecture.png)
 
@@ -42,7 +42,7 @@ The application is deployed as a single Next.js 14 application (React frontend +
 5. API Gateway routes the request to an AWS Lambda function running the full Next.js 14 application (React frontend + API routes) as a single Docker container via Lambda Web Adapter. The function is configured with 1024 MB memory and a 300-second timeout.
 6. For text generation tasks (product concepts, recipes, BOMs, nutrition labels, pricing analysis, and marketing copy), the Lambda function invokes Amazon Bedrock using the Claude Sonnet 4 cross-region inference profile (`us.anthropic.claude-sonnet-4-20250514-v1:0`), which routes requests across US regions for optimal availability.
 7. For packaging image generation, the Lambda function invokes Amazon Bedrock using Stable Diffusion 3.5 Large (`stability.sd3-5-large-v1:0`) in us-west-2, producing professional product mockups at 1 megapixel resolution. Three images are generated in parallel per packaging run.
-8. Generated artifacts — including images, BOMs, recipes, labels, and export bundles — are stored in Amazon S3 with AES-256 encryption and 30-day lifecycle policies.
+8. Generated artifacts — including images, BOMs, recipes, labels, and export bundles — are stored in Amazon S3 with S3-managed encryption (AES-256), enforced SSL, and all public access blocked.
 
 ### Cost
 
@@ -70,7 +70,12 @@ The following table provides a sample cost breakdown for deploying this Guidance
 
 ### Operating System
 
-These deployment instructions are optimized to best work on **macOS** or **Amazon Linux 2023 AMI**. Deployment on Windows may require additional steps (e.g., Docker Desktop configuration).
+These deployment instructions are optimized to best work on **macOS**, **Amazon Linux 2023 AMI**, and **Windows 10/11**. 
+
+**Windows-specific requirements:**
+- **Docker Desktop** with the WSL 2 backend enabled. Open Docker Desktop → Settings → General → ensure "Use the WSL 2 based engine" is checked. The Docker daemon must be running before deployment.
+- **PowerShell 5.1+** (included with Windows 10/11) or **PowerShell 7+** for running the automated deploy script.
+- All manual deployment commands (`npm`, `npx cdk`, `aws`, `curl`) work natively in PowerShell and Command Prompt.
 
 ### Third-Party Tools
 
@@ -114,6 +119,25 @@ npx cdk bootstrap aws://<YOUR_ACCOUNT_ID>/us-west-2
 This Guidance is designed to be deployed in **us-west-2 (US West - Oregon)**. The Claude Sonnet 4 model uses a cross-region inference profile that routes requests across US regions. Stable Diffusion 3.5 Large is invoked directly in us-west-2.
 
 ## Deployment Steps
+
+### Automated Deployment
+
+A one-click deploy script is included for convenience. It installs dependencies, bootstraps CDK, deploys the stack, creates a test user, and validates the deployment:
+
+**macOS / Linux:**
+```bash
+chmod +x deploy.sh
+./deploy.sh
+```
+
+**Windows (PowerShell):**
+```powershell
+.\deploy.ps1
+```
+
+> **Note:** You must still enable Amazon Bedrock model access manually before running the script. See [AWS Account Requirements](#aws-account-requirements).
+
+### Manual Deployment
 
 1. Clone the repository:
 
@@ -286,7 +310,7 @@ This removes the Lambda function, API Gateway, CloudFront distribution, S3 bucke
 **Additional Considerations**
 
 - This Guidance creates an Amazon Cognito user pool with self-registration disabled. Users must be created by an administrator using the AWS CLI or console.
-- The S3 artifacts bucket is configured with `RemovalPolicy.DESTROY` and `autoDeleteObjects: true`, meaning all objects are deleted when the stack is destroyed.
+- The S3 artifacts bucket is configured with `BlockPublicAccess.BLOCK_ALL`, S3-managed encryption, enforced SSL, `RemovalPolicy.DESTROY`, and `autoDeleteObjects: true`, meaning all objects are deleted when the stack is destroyed.
 - Bedrock model invocation costs are usage-based. A single end-to-end run costs approximately $0.13, with image generation (SD 3.5 Large) accounting for the majority of the cost.
 - The Lambda function has a 300-second timeout but the API Gateway HTTP API has a 30-second integration timeout. Long-running operations must complete within the API Gateway limit.
 - Cross-region inference for Claude Sonnet 4 routes requests across US regions. Ensure model access is enabled in all US regions for optimal availability.
