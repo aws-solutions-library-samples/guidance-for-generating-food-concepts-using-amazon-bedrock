@@ -31,7 +31,7 @@ The application is built entirely on AWS serverless services and uses two Amazon
 
 The application is deployed as a single Next.js 14 application (React frontend + API routes) running inside an AWS Lambda container via Lambda Web Adapter. Amazon CloudFront serves as the global CDN with TLS 1.2+ enforcement, routing all traffic through an API Gateway HTTP API (with access logging enabled) to the Lambda function. Amazon Cognito handles user authentication with JWT-based sign-in. Generated artifacts are stored in Amazon S3 with all public access blocked and enforced SSL.
 
-![Architecture Diagram](assets/images/thefoodlabarchitecture.png)
+![Architecture Diagram](assets/images/guidance-for-generating-food-concepts-using-amazon-bedrock-on-aws-architecture.png)
 
 #### Architecture Flow
 
