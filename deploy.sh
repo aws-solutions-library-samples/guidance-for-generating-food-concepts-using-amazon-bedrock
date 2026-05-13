@@ -5,7 +5,7 @@ set -e
 # CONFIGURATION
 # ============================================
 DEPLOY_REGION="us-west-2"
-EMAIL_ADDRESS="wwso-guidance-deployments-ignore@amazon.com"
+EMAIL_ADDRESS="user@example.com"
 
 # ============================================
 # ENVIRONMENT SETUP
@@ -109,11 +109,12 @@ echo "Artifacts Bucket: ${BUCKET_NAME}"
 # CREATE TEST USER
 # ============================================
 echo "Step 7: Creating test user..."
+TEMP_PASSWORD=$(openssl rand -base64 16)
 aws cognito-idp admin-create-user \
   --user-pool-id ${USER_POOL_ID} \
   --username ${EMAIL_ADDRESS} \
   --user-attributes Name=email,Value=${EMAIL_ADDRESS} Name=email_verified,Value=true \
-  --temporary-password 'TempPass1!' \
+  --temporary-password "${TEMP_PASSWORD}" \
   --message-action SUPPRESS \
   --region ${DEPLOY_REGION}
 
@@ -158,7 +159,9 @@ echo "Website URL: ${WEBSITE_URL}"
 echo "User Pool ID: ${USER_POOL_ID}"
 echo "Client ID: ${USER_POOL_CLIENT_ID}"
 echo "Test User: ${EMAIL_ADDRESS}"
-echo "Temporary Password: TempPass1!"
+echo "Temporary Password: ${TEMP_PASSWORD}"
+echo ""
+echo "IMPORTANT: This is a temporary password. You will be prompted to change it on first login."
 echo ""
 echo "NOTE: Amazon Bedrock model access must be enabled manually:"
 echo "  - Claude Sonnet 4 (cross-region inference profile)"

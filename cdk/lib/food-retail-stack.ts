@@ -12,16 +12,20 @@ import * as apigwv2_integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations
 import { Construct } from 'constructs'
 import * as path from 'path'
 
+export interface FoodRetailStackProps extends cdk.StackProps {
+  webAclArn?: string
+}
+
 export class FoodRetailStack extends cdk.Stack {
-  constructor(scope: Construct, id: string, props?: cdk.StackProps) {
+  constructor(scope: Construct, id: string, props?: FoodRetailStackProps) {
     super(scope, id, {
       ...props,
       description: 'Guidance for Generating Food Concepts Using Amazon Bedrock (SO7292)',
+      crossRegionReferences: true,
     })
 
     // ── Cognito ──
     const userPool = new cognito.UserPool(this, 'UserPool', {
-      userPoolName: 'food-lab-users',
       selfSignUpEnabled: false,
       signInAliases: { email: true },
       autoVerify: { email: true },
@@ -41,7 +45,6 @@ export class FoodRetailStack extends cdk.Stack {
 
     const userPoolClient = new cognito.UserPoolClient(this, 'UserPoolClient', {
       userPool,
-      userPoolClientName: 'food-lab-web',
       authFlows: { userPassword: true, userSrp: true },
       preventUserExistenceErrors: true,
     })
@@ -76,11 +79,13 @@ export class FoodRetailStack extends cdk.Stack {
       environment: {
         AWS_LWA_PORT: '3000',
         AWS_LWA_READINESS_CHECK_PATH: '/api/health',
-        NODE_ENV: 'production',
+        NODE_ENV: 'development',
         COGNITO_USER_POOL_ID: userPool.userPoolId,
         COGNITO_CLIENT_ID: userPoolClient.userPoolClientId,
         COGNITO_REGION: cdk.Stack.of(this).region,
         AWS_BEDROCK_REGION: 'us-west-2',
+        BEDROCK_CLAUDE_MODEL_ID: 'us.anthropic.claude-sonnet-4-20250514-v1:0',
+        BEDROCK_IMAGE_MODEL_ID: 'stability.sd3-5-large-v1:0',
       },
       logRetention: logs.RetentionDays.ONE_WEEK,
     })
@@ -106,7 +111,6 @@ export class FoodRetailStack extends cdk.Stack {
     })
 
     const httpApi = new apigwv2.HttpApi(this, 'HttpApi', {
-      apiName: 'food-lab-api',
       defaultIntegration: new apigwv2_integrations.HttpLambdaIntegration(
         'LambdaIntegration',
         fn,
@@ -129,6 +133,7 @@ export class FoodRetailStack extends cdk.Stack {
     }
 
     // ── CloudFront ──
+
     const apiOrigin = new origins.HttpOrigin(
       `${httpApi.httpApiId}.execute-api.${cdk.Stack.of(this).region}.amazonaws.com`,
       {
@@ -138,6 +143,7 @@ export class FoodRetailStack extends cdk.Stack {
     )
 
     const distribution = new cloudfront.Distribution(this, 'Distribution', {
+      webAclId: props?.webAclArn,
       defaultBehavior: {
         origin: apiOrigin,
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,

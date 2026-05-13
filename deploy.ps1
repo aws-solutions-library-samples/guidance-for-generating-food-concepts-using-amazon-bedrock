@@ -5,7 +5,7 @@
 $ErrorActionPreference = "Stop"
 
 $DEPLOY_REGION = "us-west-2"
-$EMAIL_ADDRESS = "wwso-guidance-deployments-ignore@amazon.com"
+$EMAIL_ADDRESS = "user@example.com"
 
 Write-Host "============================================"
 Write-Host "Guidance for Generating Food Concepts (SO7292)"
@@ -105,11 +105,12 @@ Write-Host "Artifacts Bucket: $BUCKET_NAME"
 # CREATE TEST USER
 # ============================================
 Write-Host "Step 7: Creating test user..."
+$TEMP_PASSWORD = -join ((48..57) + (65..90) + (97..122) + (33,35,36,37,38,42,43) | Get-Random -Count 16 | ForEach-Object { [char]$_ })
 aws cognito-idp admin-create-user `
     --user-pool-id $USER_POOL_ID `
     --username $EMAIL_ADDRESS `
     --user-attributes Name=email,Value=$EMAIL_ADDRESS Name=email_verified,Value=true `
-    --temporary-password "TempPass1!" `
+    --temporary-password "$TEMP_PASSWORD" `
     --message-action SUPPRESS `
     --region $DEPLOY_REGION
 
@@ -155,7 +156,9 @@ Write-Host "Website URL: $WEBSITE_URL"
 Write-Host "User Pool ID: $USER_POOL_ID"
 Write-Host "Client ID: $USER_POOL_CLIENT_ID"
 Write-Host "Test User: $EMAIL_ADDRESS"
-Write-Host "Temporary Password: TempPass1!"
+Write-Host "Temporary Password: $TEMP_PASSWORD"
+Write-Host ""
+Write-Host "IMPORTANT: This is a temporary password. You will be prompted to change it on first login."
 Write-Host ""
 Write-Host "NOTE: Amazon Bedrock model access must be enabled manually:"
 Write-Host "  - Claude Sonnet 4 (cross-region inference profile)"

@@ -13,7 +13,9 @@ export async function POST(request: Request) {
     
     return NextResponse.json({ packaging })
   } catch (error) {
-    console.error('Error generating packaging:', error)
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 })
+    const errMsg = error instanceof Error ? error.message : String(error)
+    const errStack = error instanceof Error ? error.stack : ''
+    console.log('[PACKAGING_ERROR]', errMsg, errStack)
+    return NextResponse.json({ error: errMsg }, { status: 500 })
   }
 }

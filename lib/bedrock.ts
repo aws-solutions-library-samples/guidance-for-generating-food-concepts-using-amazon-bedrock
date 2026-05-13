@@ -2,6 +2,10 @@ import { BedrockRuntimeClient, InvokeModelCommand, ApplyGuardrailCommand } from 
 
 const client = new BedrockRuntimeClient({ region: process.env.AWS_BEDROCK_REGION || process.env.AWS_REGION || 'us-west-2' })
 
+// Model configuration — override via environment variables for easy model management
+const CLAUDE_MODEL_ID = process.env.BEDROCK_CLAUDE_MODEL_ID || 'us.anthropic.claude-sonnet-4-20250514-v1:0'
+const IMAGE_MODEL_ID = process.env.BEDROCK_IMAGE_MODEL_ID || 'stability.sd3-5-large-v1:0'
+
 // Guardrail configuration
 const guardrailId = process.env.BEDROCK_GUARDRAIL_ID
 const guardrailVersion = process.env.BEDROCK_GUARDRAIL_VERSION
@@ -40,7 +44,7 @@ async function invokeClaude(prompt: string, applyGuardrail = false) {
   }
 
   const command = new InvokeModelCommand({
-    modelId: 'us.anthropic.claude-sonnet-4-20250514-v1:0',
+    modelId: CLAUDE_MODEL_ID,
     body: JSON.stringify({
       anthropic_version: 'bedrock-2023-05-31',
       max_tokens: 4096,
@@ -184,7 +188,7 @@ Return JSON with "competitors" array and "designRecommendations" object with col
 
   const generateImage = async (prompt: string) => {
     const command = new InvokeModelCommand({
-      modelId: 'stability.sd3-5-large-v1:0',
+      modelId: IMAGE_MODEL_ID,
       body: JSON.stringify({
         prompt,
         mode: 'text-to-image',
@@ -329,7 +333,7 @@ export async function refinePackaging(concept: any, persona: any, refinementProm
 
   const generateImage = async (prompt: string) => {
     const command = new InvokeModelCommand({
-      modelId: 'stability.sd3-5-large-v1:0',
+      modelId: IMAGE_MODEL_ID,
       body: JSON.stringify({
         prompt,
         mode: 'text-to-image',

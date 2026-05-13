@@ -18,13 +18,6 @@ export default function RootLayout({
     <html lang="en">
       <head>
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        {config.googleFont && (
-          <>
-            <link rel="preconnect" href="https://fonts.googleapis.com" />
-            <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-            <link href={config.googleFont} rel="stylesheet" />
-          </>
-        )}
         <style dangerouslySetInnerHTML={{ __html: `
           :root { --font-family: ${config.fontFamily}; }
         `}} />
