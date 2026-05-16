@@ -3,7 +3,7 @@ import { BedrockRuntimeClient, InvokeModelCommand, ApplyGuardrailCommand } from 
 const client = new BedrockRuntimeClient({ region: process.env.AWS_BEDROCK_REGION || process.env.AWS_REGION || 'us-west-2' })
 
 // Model configuration — override via environment variables for easy model management
-const CLAUDE_MODEL_ID = process.env.BEDROCK_CLAUDE_MODEL_ID || 'us.anthropic.claude-sonnet-4-20250514-v1:0'
+const CLAUDE_MODEL_ID = process.env.BEDROCK_CLAUDE_MODEL_ID || 'us.anthropic.claude-sonnet-4-6'
 const IMAGE_MODEL_ID = process.env.BEDROCK_IMAGE_MODEL_ID || 'stability.sd3-5-large-v1:0'
 
 // Guardrail configuration
