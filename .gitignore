@@ -42,3 +42,6 @@ cdk.out/
 
 # Guidance documentation outputs
 guidance-docs/
+
+# Workspace files
+*.code-workspace

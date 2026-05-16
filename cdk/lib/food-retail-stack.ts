@@ -84,8 +84,8 @@ export class FoodRetailStack extends cdk.Stack {
         COGNITO_CLIENT_ID: userPoolClient.userPoolClientId,
         COGNITO_REGION: cdk.Stack.of(this).region,
         AWS_BEDROCK_REGION: 'us-west-2',
-        BEDROCK_CLAUDE_MODEL_ID: 'us.anthropic.claude-sonnet-4-6',
-        BEDROCK_IMAGE_MODEL_ID: 'stability.sd3-5-large-v1:0',
+        BEDROCK_CLAUDE_MODEL_ID: process.env.BEDROCK_CLAUDE_MODEL_ID || 'us.anthropic.claude-sonnet-4-6',
+        BEDROCK_IMAGE_MODEL_ID: process.env.BEDROCK_IMAGE_MODEL_ID || 'stability.sd3-5-large-v1:0',
       },
       logRetention: logs.RetentionDays.ONE_WEEK,
     })
