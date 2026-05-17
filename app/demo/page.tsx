@@ -142,40 +142,40 @@ function DemoPageContent() {
     setActiveTab('concepts')
     setLoadingStates({ concepts: false, recipe: true, packaging: true, label: true })
 
-    const recipePromise = authFetch('/api/recipe-bom', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, concept: selectedConcept, batchSize: 1000 }),
-    }).then(r => r.json()).then(data => {
-      setRecipe(data.recipe)
-      setBom(data.bom)
-      setLoadingStates(prev => ({ ...prev, recipe: false }))
-      return authFetch('/api/label', {
+    // Fully sequential execution — each call must complete within API Gateway 30s timeout
+    try {
+      const recipeRes = await authFetch('/api/recipe-bom', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, recipe: data.recipe, bom: data.bom, concept: selectedConcept }),
-      }).then(r => r.json()).then(labelData => {
-        setLabel(labelData.label)
-        setLoadingStates(prev => ({ ...prev, label: false }))
+        body: JSON.stringify({ sessionId, concept: selectedConcept, batchSize: 1000 }),
       })
-    }).catch(err => {
-      console.error('Recipe/Label error:', err)
-      setLoadingStates(prev => ({ ...prev, recipe: false, label: false }))
-    })
+      const recipeData = await recipeRes.json()
+      setRecipe(recipeData.recipe)
+      setBom(recipeData.bom)
+      setLoadingStates(prev => ({ ...prev, recipe: false }))
 
-    const packagingPromise = authFetch('/api/packaging', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, concept: selectedConcept, persona: selectedPersona }),
-    }).then(r => r.json()).then(data => {
-      setPackaging(data.packaging)
+      const packagingRes = await authFetch('/api/packaging', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId, concept: selectedConcept, persona: selectedPersona }),
+      })
+      const packagingData = await packagingRes.json()
+      setPackaging(packagingData.packaging)
       setLoadingStates(prev => ({ ...prev, packaging: false }))
-    }).catch(err => {
-      console.error('Packaging error:', err)
-      setLoadingStates(prev => ({ ...prev, packaging: false }))
-    })
 
-    await Promise.all([recipePromise, packagingPromise])
+      const labelRes = await authFetch('/api/label', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId, recipe: recipeData.recipe, bom: recipeData.bom, concept: selectedConcept }),
+      })
+      const labelData = await labelRes.json()
+      setLabel(labelData.label)
+      setLoadingStates(prev => ({ ...prev, label: false }))
+    } catch (err) {
+      console.error('Generation error:', err)
+      setLoadingStates({ concepts: false, recipe: false, packaging: false, label: false })
+    }
+
     setPhase('results')
   }
 

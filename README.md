@@ -25,7 +25,7 @@
 
 This Guidance demonstrates how food retailers can use generative AI to accelerate private-label product development. A user enters a food category and positioning, and the application generates product concepts, manufacturing recipes, bills of materials, target consumer personas, packaging mockups with marketing copy, regulatory nutrition labels with pricing analysis, and a supplier-ready export bundle — all in under 2 minutes.
 
-The application is built entirely on AWS serverless services and uses two Amazon Bedrock foundation models: Claude Sonnet 4.6 for text generation (concepts, recipes, labels, marketing copy) and Stable Diffusion 3.5 Large for packaging image generation. A typical end-to-end run makes approximately 12 Claude calls and 3 image generation calls, with Bedrock calls parallelized to minimize latency.
+The application is built entirely on AWS serverless services and uses two Amazon Bedrock foundation models: Claude Sonnet 4.5 for text generation (concepts, recipes, labels, marketing copy) and Stable Diffusion 3.5 Large for packaging image generation. A typical end-to-end run makes approximately 12 Claude calls and 3 image generation calls, with Bedrock calls parallelized to minimize latency.
 
 ### Architecture
 
@@ -40,7 +40,7 @@ The application is deployed as a single Next.js 14 application (React frontend +
 3. Amazon Cognito returns the signed JWT tokens to the client. Subsequent API requests include the token in the Authorization header, which the Lambda function verifies on each call.
 4. Authenticated requests are forwarded by CloudFront to the Amazon API Gateway HTTP API, which provides a managed HTTPS endpoint with a 30-second integration timeout. Only API Gateway is authorized to invoke the Lambda function — there is no open resource policy.
 5. API Gateway routes the request to an AWS Lambda function running the full Next.js 14 application (React frontend + API routes) as a single Docker container via Lambda Web Adapter. The function is configured with 1024 MB memory and a 300-second timeout.
-6. For text generation tasks (product concepts, recipes, BOMs, nutrition labels, pricing analysis, and marketing copy), the Lambda function invokes Amazon Bedrock using the Claude Sonnet 4.6 cross-region inference profile (`us.anthropic.claude-sonnet-4-6`), which routes requests across US regions for optimal availability.
+6. For text generation tasks (product concepts, recipes, BOMs, nutrition labels, pricing analysis, and marketing copy), the Lambda function invokes Amazon Bedrock using the Claude Sonnet 4.5 cross-region inference profile (`us.anthropic.claude-sonnet-4-5-20250929-v1:0`), which routes requests across US regions for optimal availability.
 7. For packaging image generation, the Lambda function invokes Amazon Bedrock using Stable Diffusion 3.5 Large (`stability.sd3-5-large-v1:0`) in us-west-2, producing professional product mockups at 1 megapixel resolution. Three images are generated in parallel per packaging run.
 8. Generated artifacts — including images, BOMs, recipes, labels, and export bundles — are stored in Amazon S3 with S3-managed encryption (AES-256), enforced SSL, and all public access blocked.
 
@@ -56,7 +56,7 @@ The following table provides a sample cost breakdown for deploying this Guidance
 
 | AWS Service | Dimensions | Cost [USD] |
 | --- | --- | --- |
-| Amazon Bedrock (Claude Sonnet 4.6) | ~12 invocations per run × 500 runs, ~4K tokens per call | $10.00/month |
+| Amazon Bedrock (Claude Sonnet 4.5) | ~12 invocations per run × 500 runs, ~4K tokens per call | $10.00/month |
 | Amazon Bedrock (SD 3.5 Large) | 3 image generations per run × 500 runs | $50.00/month |
 | AWS Lambda | 500 invocations, 1024 MB, avg 60s duration | $0.50/month |
 | Amazon CloudFront | ~500 requests + static asset caching | $0.50/month |
@@ -91,7 +91,7 @@ These deployment instructions are optimized to best work on **macOS**, **Amazon 
 
 - An AWS account with permissions to create CloudFormation stacks, Lambda functions, API Gateway APIs, CloudFront distributions, S3 buckets, Cognito user pools, IAM roles, ECR repositories, and CloudWatch log groups.
 - Amazon Bedrock model access must be enabled for the following models:
-  - **Claude Sonnet 4.6** — Enable the cross-region inference profile `us.anthropic.claude-sonnet-4-6`. This routes requests across US regions automatically.
+  - **Claude Sonnet 4.5** — Enable the cross-region inference profile `us.anthropic.claude-sonnet-4-5-20250929-v1:0`. This routes requests across US regions automatically.
   - **Stable Diffusion 3.5 Large** — Enable `stability.sd3-5-large-v1:0` in the `us-west-2` region.
 - To enable model access, navigate to the [Amazon Bedrock console](https://console.aws.amazon.com/bedrock/) → Model access → Request access for the required models.
 - AWS CLI must be configured with credentials: `aws configure`
@@ -116,7 +116,7 @@ npx cdk bootstrap aws://<YOUR_ACCOUNT_ID>/us-west-2
 
 ### Supported Regions
 
-This Guidance is designed to be deployed in **us-west-2 (US West - Oregon)**. The Claude Sonnet 4.6 model uses a cross-region inference profile that routes requests across US regions. Stable Diffusion 3.5 Large is invoked directly in us-west-2.
+This Guidance is designed to be deployed in **us-west-2 (US West - Oregon)**. The Claude Sonnet 4.5 model uses a cross-region inference profile that routes requests across US regions. Stable Diffusion 3.5 Large is invoked directly in us-west-2.
 
 ## Deployment Steps
 
@@ -253,7 +253,7 @@ Expected output: `ok`
 
 | Model | ID | Used For |
 | --- | --- | --- |
-| Claude Sonnet 4.6 | `us.anthropic.claude-sonnet-4-6` | Concept generation, recipes, BOMs, labels, marketing copy, pricing analysis (cross-region inference) |
+| Claude Sonnet 4.5 | `us.anthropic.claude-sonnet-4-5-20250929-v1:0` | Concept generation, recipes, BOMs, labels, marketing copy, pricing analysis (cross-region inference) |
 | Stable Diffusion 3.5 Large | `stability.sd3-5-large-v1:0` | Packaging mockup image generation (3 images per run) |
 
 ### Guardrails (Optional)
@@ -313,7 +313,7 @@ This removes the Lambda function, API Gateway, CloudFront distribution, S3 bucke
 - The S3 artifacts bucket is configured with `BlockPublicAccess.BLOCK_ALL`, S3-managed encryption, enforced SSL, `RemovalPolicy.DESTROY`, and `autoDeleteObjects: true`, meaning all objects are deleted when the stack is destroyed.
 - Bedrock model invocation costs are usage-based. A single end-to-end run costs approximately $0.13, with image generation (SD 3.5 Large) accounting for the majority of the cost.
 - The Lambda function has a 300-second timeout but the API Gateway HTTP API has a 30-second integration timeout. Long-running operations must complete within the API Gateway limit.
-- Cross-region inference for Claude Sonnet 4.6 routes requests across US regions. Ensure model access is enabled in all US regions for optimal availability.
+- Cross-region inference for Claude Sonnet 4.5 routes requests across US regions. Ensure model access is enabled in all US regions for optimal availability.
 
 **Limitations**
 

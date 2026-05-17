@@ -1,9 +1,11 @@
 import { BedrockRuntimeClient, InvokeModelCommand, ApplyGuardrailCommand } from '@aws-sdk/client-bedrock-runtime'
 
-const client = new BedrockRuntimeClient({ region: process.env.AWS_BEDROCK_REGION || process.env.AWS_REGION || 'us-west-2' })
+const client = new BedrockRuntimeClient({
+  region: process.env.AWS_BEDROCK_REGION || process.env.AWS_REGION || 'us-west-2',
+})
 
 // Model configuration — override via environment variables for easy model management
-const CLAUDE_MODEL_ID = process.env.BEDROCK_CLAUDE_MODEL_ID || 'us.anthropic.claude-sonnet-4-6'
+const CLAUDE_MODEL_ID = process.env.BEDROCK_CLAUDE_MODEL_ID || 'us.anthropic.claude-sonnet-4-5-20250929-v1:0'
 const IMAGE_MODEL_ID = process.env.BEDROCK_IMAGE_MODEL_ID || 'stability.sd3-5-large-v1:0'
 
 // Guardrail configuration
@@ -34,7 +36,7 @@ async function checkGuardrail(text: string, source: 'INPUT' | 'OUTPUT'): Promise
   }
 }
 
-async function invokeClaude(prompt: string, applyGuardrail = false) {
+async function invokeClaude(prompt: string, applyGuardrail = false, maxTokens = 1024) {
   // Only check guardrail on user-facing inputs to avoid latency
   if (applyGuardrail) {
     const inputCheck = await checkGuardrail(prompt, 'INPUT')
@@ -47,7 +49,8 @@ async function invokeClaude(prompt: string, applyGuardrail = false) {
     modelId: CLAUDE_MODEL_ID,
     body: JSON.stringify({
       anthropic_version: 'bedrock-2023-05-31',
-      max_tokens: 4096,
+      max_tokens: maxTokens,
+      temperature: 0.7,
       messages: [{ role: 'user', content: prompt }],
     }),
   })
@@ -79,7 +82,7 @@ For each concept, provide:
 
 Return ONLY valid JSON array format with these exact fields.`
 
-  const response = await invokeClaude(prompt, true) // guardrail: user input
+  const response = await invokeClaude(prompt, true, 2048) // guardrail: user input
   const jsonMatch = response.match(/\[[\s\S]*\]/)
   const concepts = jsonMatch ? JSON.parse(jsonMatch[0]) : []
   
@@ -88,32 +91,10 @@ Return ONLY valid JSON array format with these exact fields.`
 }
 
 export async function generateRecipeAndBOM(concept: any, batchSize: number) {
-  const prompt = `Create a manufacturing recipe and Bill of Materials for: ${concept.name}
-Description: ${concept.description}
-Flavor: ${concept.flavorProfile}
-Batch size: ${batchSize} units
+  const prompt = `Recipe and BOM for "${concept.name}" (${concept.flavorProfile}), batch: ${batchSize} units.
+Return JSON: {"recipe":{"text":"steps","allergens":"list"},"bom":[{"name":"ingredient","quantityPerBatch":0,"unit":"kg","percentWeight":0,"costPerUnit":0,"totalCost":0}]}`
 
-Return JSON with:
-{
-  "recipe": {
-    "text": "Step-by-step preparation instructions",
-    "allergens": "List of allergens"
-  },
-  "bom": [
-    {
-      "name": "ingredient name",
-      "quantityPerBatch": number,
-      "unit": "kg/L/g",
-      "percentWeight": number,
-      "costPerUnit": number,
-      "totalCost": number
-    }
-  ]
-}
-
-Make it realistic and detailed.`
-
-  const response = await invokeClaude(prompt)
+  const response = await invokeClaude(prompt, false, 2048)
   const jsonMatch = response.match(/\{[\s\S]*\}/)
   return jsonMatch ? JSON.parse(jsonMatch[0]) : { recipe: {}, bom: [] }
 }
@@ -186,6 +167,7 @@ Return JSON with "competitors" array and "designRecommendations" object with col
     `Premium ${productType} in ${containerType}: "${productName}". ${flavorProfile}. Minimalist design, clean typography, natural earth tones. Studio lighting, white background, elegant packaging.`
   ]
 
+  // Generate 3 images only — no Claude calls to stay within API Gateway 30s timeout
   const generateImage = async (prompt: string) => {
     const command = new InvokeModelCommand({
       modelId: IMAGE_MODEL_ID,
@@ -203,45 +185,25 @@ Return JSON with "competitors" array and "designRecommendations" object with col
     return `data:image/png;base64,${result.images[0]}`
   }
 
-  // Fire all 4 calls at once
-  const [marketAnalysisRaw, ...imageResults] = await Promise.allSettled([
-    invokeClaude(marketAnalysisPrompt),
-    ...imagePrompts.map(p => generateImage(p)),
-  ])
+  const imageResults = await Promise.allSettled(
+    imagePrompts.map(p => generateImage(p)),
+  )
 
-  let analysisData: any = null
-  if (marketAnalysisRaw.status === 'fulfilled') {
-    try {
-      const jsonMatch = marketAnalysisRaw.value.match(/\{[\s\S]*\}/)
-      analysisData = jsonMatch ? JSON.parse(jsonMatch[0]) : null
-    } catch { analysisData = null }
-  }
-  const designInsights = analysisData?.designRecommendations || {}
-
-  // ── ROUND 2: All marketing copy + rationale calls IN PARALLEL ──
-  const copyRationalePromises = imageResults.map((imgResult, i) => {
+  const images = imageResults.map((imgResult, i) => {
     const imageUrl = imgResult.status === 'fulfilled'
       ? imgResult.value
       : `https://via.placeholder.com/400x500/0070f3/ffffff?text=${encodeURIComponent(concept.name)}+${i + 1}`
 
-    const copyPrompt = `Write a compelling 2-sentence marketing description for "${concept.name}". Focus on: ${concept.targetConsumer}, ${concept.flavorProfile}, ${concept.nutritionalPositioning}. ${persona ? `Appeal to ${persona.name} (${persona.age}yo).` : ''} Keep it concise.`
-    const rationalePrompt = `In 1-2 sentences, explain how packaging for "${concept.name}" differentiates in the ${concept.category || 'food'} category${persona ? ` for ${persona.name}` : ''}, considering: ${designInsights.differentiationStrategy || 'market positioning'}`
-
-    return Promise.allSettled([
-      invokeClaude(copyPrompt),
-      invokeClaude(rationalePrompt),
-    ]).then(([copyRes, ratRes]) => ({
+    return {
       url: imageUrl,
-      marketingCopy: copyRes.status === 'fulfilled' ? copyRes.value.trim() : `${concept.name} - ${concept.description}. Perfect for ${concept.targetConsumer}.`,
-      designRationale: ratRes.status === 'fulfilled' ? ratRes.value.trim() : 'Designed to stand out on shelf with modern, appealing aesthetics.',
-    }))
+      marketingCopy: `${concept.name} — ${concept.nutritionalPositioning}. Perfect for ${concept.targetConsumer}.`,
+      designRationale: `Designed to stand out in the ${concept.category || 'food'} category with modern, shelf-ready aesthetics.`,
+    }
   })
-
-  const images = await Promise.all(copyRationalePromises)
 
   return {
     images,
-    marketAnalysis: analysisData,
+    marketAnalysis: null,
     persona: persona
   }
 }
@@ -252,57 +214,13 @@ export async function generateLabel(recipe: any, bom: any[], concept: any) {
     .map(item => item.name)
     .join(', ')
 
-  const labelPrompt = `Generate a nutrition facts panel for a food product with these ingredients (in order): ${ingredients}
+  const prompt = `Nutrition label and UK pricing for "${concept?.name || 'Product'}" (${concept?.category || 'food'}, ${concept?.priceTier || 'mid-tier'}).
+Ingredients: ${ingredients}
+Return JSON: {"ingredients":"${ingredients}","nutrition":{"Serving Size":"val","Calories":"val","Total Fat":"val","Carbohydrates":"val","Protein":"val","Sodium":"val"},"allergens":"Contains: ...","advisoryNotes":"notes","pricing":{"recommendedRetailPrice":"£X.XX","competitorPricing":{"low":"£","average":"£","high":"£"},"pricingStrategy":"brief","pricePerUnit":"£/100g","valueProposition":"brief"}}`
 
-Return JSON:
-{
-  "ingredients": "${ingredients}",
-  "nutrition": {
-    "Serving Size": "value",
-    "Calories": "value",
-    "Total Fat": "value",
-    "Carbohydrates": "value",
-    "Protein": "value",
-    "Sodium": "value"
-  },
-  "allergens": "Contains: ...",
-  "advisoryNotes": "Storage and handling notes"
-}`
-
-  const labelResponse = await invokeClaude(labelPrompt)
-  const labelJsonMatch = labelResponse.match(/\{[\s\S]*\}/)
-  const labelData = labelJsonMatch ? JSON.parse(labelJsonMatch[0]) : {}
-
-  // Generate pricing recommendations based on market analysis
-  const pricingPrompt = `Analyze market pricing for this product in the UK market:
-
-Product: ${concept?.name || 'Product'}
-Category: ${concept?.category || 'food product'}
-Price Tier: ${concept?.priceTier || 'mid-tier'}
-Nutritional Positioning: ${concept?.nutritionalPositioning || 'standard'}
-Target Consumer: ${concept?.targetConsumer || 'general'}
-
-Research similar products in the UK market and provide pricing recommendations in British pounds (£). Return JSON:
-{
-  "recommendedRetailPrice": "price range in £ (e.g., £3.99 - £4.99)",
-  "competitorPricing": {
-    "low": "lowest competitor price in £",
-    "average": "average market price in £",
-    "high": "highest competitor price in £"
-  },
-  "pricingStrategy": "brief explanation of recommended pricing",
-  "pricePerUnit": "price per 100g or per serving in £",
-  "valueProposition": "why this price point makes sense"
-}`
-
-  const pricingResponse = await invokeClaude(pricingPrompt)
-  const pricingJsonMatch = pricingResponse.match(/\{[\s\S]*\}/)
-  const pricingData = pricingJsonMatch ? JSON.parse(pricingJsonMatch[0]) : {}
-
-  return {
-    ...labelData,
-    pricing: pricingData
-  }
+  const response = await invokeClaude(prompt, false, 2048)
+  const jsonMatch = response.match(/\{[\s\S]*\}/)
+  return jsonMatch ? JSON.parse(jsonMatch[0]) : {}
 }
 
 export async function refinePackaging(concept: any, persona: any, refinementPrompt: string) {

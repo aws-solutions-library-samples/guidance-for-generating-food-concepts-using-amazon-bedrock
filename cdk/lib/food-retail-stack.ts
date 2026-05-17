@@ -29,9 +29,7 @@ export class FoodRetailStack extends cdk.Stack {
       selfSignUpEnabled: false,
       signInAliases: { email: true },
       autoVerify: { email: true },
-      standardAttributes: {
-        email: { required: true, mutable: true },
-      },
+      standardAttributes: { email: { required: true, mutable: true } },
       passwordPolicy: {
         minLength: 8,
         requireLowercase: true,
@@ -73,18 +71,19 @@ export class FoodRetailStack extends cdk.Stack {
       code: lambda.DockerImageCode.fromEcr(dockerImage.repository, {
         tagOrDigest: dockerImage.imageTag,
       }),
-      memorySize: 1024,
+      memorySize: 2048,
       timeout: cdk.Duration.seconds(300),
       architecture: lambda.Architecture.X86_64,
       environment: {
         AWS_LWA_PORT: '3000',
         AWS_LWA_READINESS_CHECK_PATH: '/api/health',
-        NODE_ENV: 'development',
+        NODE_ENV: 'production',
+        APP_ENV: 'development',
         COGNITO_USER_POOL_ID: userPool.userPoolId,
         COGNITO_CLIENT_ID: userPoolClient.userPoolClientId,
         COGNITO_REGION: cdk.Stack.of(this).region,
         AWS_BEDROCK_REGION: 'us-west-2',
-        BEDROCK_CLAUDE_MODEL_ID: process.env.BEDROCK_CLAUDE_MODEL_ID || 'us.anthropic.claude-sonnet-4-6',
+        BEDROCK_CLAUDE_MODEL_ID: process.env.BEDROCK_CLAUDE_MODEL_ID || 'us.anthropic.claude-sonnet-4-5-20250929-v1:0',
         BEDROCK_IMAGE_MODEL_ID: process.env.BEDROCK_IMAGE_MODEL_ID || 'stability.sd3-5-large-v1:0',
       },
       logRetention: logs.RetentionDays.ONE_WEEK,
@@ -93,8 +92,6 @@ export class FoodRetailStack extends cdk.Stack {
     fn.addToRolePolicy(new iam.PolicyStatement({
       actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
       resources: [
-        // Cross-region inference profiles route to any US region,
-        // so we must allow foundation-model access in all US regions.
         'arn:aws:bedrock:*::foundation-model/*',
         `arn:aws:bedrock:us:${cdk.Stack.of(this).account}:inference-profile/*`,
         `arn:aws:bedrock:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:inference-profile/*`,
@@ -102,15 +99,13 @@ export class FoodRetailStack extends cdk.Stack {
     }))
     artifactsBucket.grantReadWrite(fn)
 
-    // ── API Gateway HTTP API (replaces Function URL) ──
-    // No open Lambda resource policy — only API Gateway can invoke the function.
-    // API Gateway handles POST bodies without SigV4 signing issues.
-    const apiLogGroup = new logs.LogGroup(this, 'ApiAccessLogs', {
-      retention: logs.RetentionDays.ONE_WEEK,
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-    })
-
+    // ── API Gateway HTTP API ──
     const httpApi = new apigwv2.HttpApi(this, 'HttpApi', {
+      corsPreflight: {
+        allowOrigins: ['*'],
+        allowMethods: [apigwv2.CorsHttpMethod.ANY],
+        allowHeaders: ['content-type', 'authorization'],
+      },
       defaultIntegration: new apigwv2_integrations.HttpLambdaIntegration(
         'LambdaIntegration',
         fn,
@@ -118,22 +113,7 @@ export class FoodRetailStack extends cdk.Stack {
       ),
     })
 
-    const defaultStage = httpApi.defaultStage?.node.defaultChild as apigwv2.CfnStage
-    defaultStage.accessLogSettings = {
-      destinationArn: apiLogGroup.logGroupArn,
-      format: JSON.stringify({
-        requestId: '$context.requestId',
-        ip: '$context.identity.sourceIp',
-        requestTime: '$context.requestTime',
-        httpMethod: '$context.httpMethod',
-        path: '$context.path',
-        status: '$context.status',
-        responseLength: '$context.responseLength',
-      }),
-    }
-
     // ── CloudFront ──
-
     const apiOrigin = new origins.HttpOrigin(
       `${httpApi.httpApiId}.execute-api.${cdk.Stack.of(this).region}.amazonaws.com`,
       {

@@ -45,10 +45,10 @@ function decodeJwtHeader(token: string): { kid: string; alg: string } {
 
 export async function verifyToken(request: Request): Promise<CognitoJwtPayload | null> {
   // In production, Cognito must be configured
-  if (!USER_POOL_ID && process.env.NODE_ENV === 'production') {
+  if (!USER_POOL_ID && process.env.APP_ENV !== 'development') {
     throw new Error('Cognito USER_POOL_ID is required in production')
   }
-  // Skip verification in non-production (local dev)
+  // Skip verification in development (local dev without Cognito)
   if (!USER_POOL_ID) return { sub: 'local', token_use: 'id', exp: 0, iss: '' }
 
   const authHeader = request.headers.get('Authorization')

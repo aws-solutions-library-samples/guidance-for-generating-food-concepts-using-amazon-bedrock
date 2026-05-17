@@ -27,9 +27,9 @@ const NODES = [
     specs: { 'Runtime': 'Node.js 20 (Docker)', 'Memory': '1024 MB', 'Timeout': '300s', 'Adapter': 'Lambda Web Adapter' }
   },
   {
-    id: 'bedrock-claude', name: 'Amazon Bedrock', sublabel: '(Claude Sonnet 4.6)', icon: '/aws-icons/bedrock.svg',
-    category: 'AI/ML', description: 'Generates product concepts, recipes, BOMs, labels, pricing analysis, and marketing copy using Claude Sonnet 4.6 via cross-region inference.',
-    specs: { 'Model': 'claude-sonnet-4-6', 'Max Tokens': '4096', 'Inference': 'Cross-region', 'Latency': '3-6s' }
+    id: 'bedrock-claude', name: 'Amazon Bedrock', sublabel: '(Claude Sonnet 4.5)', icon: '/aws-icons/bedrock.svg',
+    category: 'AI/ML', description: 'Generates product concepts, recipes, BOMs, labels, pricing analysis, and marketing copy using Claude Sonnet 4.5 via cross-region inference.',
+    specs: { 'Model': 'claude-sonnet-4-5', 'Max Tokens': '4096', 'Inference': 'Cross-region', 'Latency': '3-6s' }
   },
   {
     id: 'bedrock-sd', name: 'Amazon Bedrock', sublabel: '(SD 3.5 Large)', icon: '/aws-icons/bedrock.svg',
@@ -211,7 +211,7 @@ function ArchitecturePageContent() {
             { icon: '💰', title: 'Pay Per Use', desc: 'No idle costs — ~£0.08 per complete demo run' },
             { icon: '🚀', title: 'Fast', desc: 'Parallel AI calls deliver full results in under 2 minutes' },
             { icon: '🔒', title: 'Secure', desc: 'Cognito auth, encrypted storage, CloudFront OAC, managed infrastructure' },
-            { icon: '🧠', title: 'Multi-Model AI', desc: 'Claude Sonnet 4.6 for text, Stable Diffusion 3.5 Large for images via Amazon Bedrock' },
+            { icon: '🧠', title: 'Multi-Model AI', desc: 'Claude Sonnet 4.5 for text, Stable Diffusion 3.5 Large for images via Amazon Bedrock' },
             { icon: '📊', title: 'Observable', desc: 'CloudWatch dashboards, logs, and alarms out of the box' },
           ].map((b, idx) => (
             <div key={idx} className="arch-benefit">
@@ -233,7 +233,7 @@ function ArchitecturePageContent() {
             <div className="arch-econ-card-title">AWS Cost per Run</div>
             <div className="arch-econ-breakdown">
               <div className="arch-econ-row">
-                <span>Claude Sonnet 4.6 (~5 calls)</span>
+                <span>Claude Sonnet 4.5 (~5 calls)</span>
                 <span>£0.02</span>
               </div>
               <div className="arch-econ-row">
