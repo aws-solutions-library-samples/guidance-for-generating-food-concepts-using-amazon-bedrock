@@ -40,6 +40,7 @@ function DemoPageContent() {
   const [phase, setPhase] = useState<'input' | 'generating' | 'results'>('input')
   const [activeTab, setActiveTab] = useState('concepts')
   const [sessionId, setSessionId] = useState('')
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   // Output state
   const [recipe, setRecipe] = useState<any>(null)
@@ -62,6 +63,11 @@ function DemoPageContent() {
 
   // Hover state for concept cards
   const [hoveredConcept, setHoveredConcept] = useState<number | null>(null)
+
+  // ─── Warm up Lambda on page load ───
+  useEffect(() => {
+    fetch('/api/health').catch(() => {})
+  }, [])
 
   // ─── #1: Auto-switch to tabs as they complete ───
   const prevRecipe = useRef(recipe)
@@ -90,20 +96,40 @@ function DemoPageContent() {
   }, [label])
 
   // Generate concepts from category
-  const handleGenerateConcepts = async () => {
+  const handleGenerateConcepts = async (retryWithFewer = false) => {
     setLoadingConcepts(true)
+    setErrorMessage(null)
+    const count = retryWithFewer ? 3 : 4
     try {
       const res = await authFetch('/api/concepts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category, positioning }),
+        body: JSON.stringify({ category, positioning, count }),
       })
+      if (!res.ok) {
+        if ((res.status === 503 || res.status === 504) && !retryWithFewer) {
+          // Auto-retry with fewer concepts on cold start timeout
+          setLoadingConcepts(false)
+          return handleGenerateConcepts(true)
+        }
+        if (res.status === 503 || res.status === 504) {
+          setErrorMessage('The service is warming up. Please wait a few seconds and try again.')
+        } else {
+          const err = await res.json().catch(() => ({ error: 'Request failed' }))
+          setErrorMessage(err.error || 'An error occurred. Please try again.')
+        }
+        setLoadingConcepts(false)
+        return
+      }
       const data = await res.json()
       setSessionId(data.sessionId)
       setConcepts(data.concepts || [])
       setInputStep('concept')
     } catch (error) {
-      alert('Error generating concepts: ' + (error as Error).message)
+      if (!retryWithFewer) {
+        return handleGenerateConcepts(true)
+      }
+      setErrorMessage('The service is warming up. Please wait a few seconds and try again.')
     } finally {
       setLoadingConcepts(false)
     }
@@ -173,6 +199,7 @@ function DemoPageContent() {
       setLoadingStates(prev => ({ ...prev, label: false }))
     } catch (err) {
       console.error('Generation error:', err)
+      setErrorMessage('The service timed out. Please wait a moment and try again.')
       setLoadingStates({ concepts: false, recipe: false, packaging: false, label: false })
     }
 
@@ -341,9 +368,15 @@ function DemoPageContent() {
             {loadingConcepts ? (
               <LoadingBar message="Generating product concepts..." />
             ) : (
-              <button className="btn btn-primary" onClick={handleGenerateConcepts} disabled={!category.trim() || !selectedPersona}>
+              <button className="btn btn-primary" onClick={() => handleGenerateConcepts()} disabled={!category.trim() || !selectedPersona}>
                 Generate Concepts →
               </button>
+            )}
+
+            {errorMessage && (
+              <div style={{ marginTop: '1rem', padding: '1rem', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '8px', color: '#fca5a5' }}>
+                ⚠️ {errorMessage}
+              </div>
             )}
           </div>
         )}

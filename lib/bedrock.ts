@@ -67,22 +67,21 @@ async function invokeClaude(prompt: string, applyGuardrail = false, maxTokens = 
   return outputText
 }
 
-export async function generateConcepts(category: string, positioning: string) {
-  const prompt = `You are a food retail product development expert. Generate 4 innovative private-label product concepts for the "${category}" category${positioning ? ` with positioning: ${positioning}` : ''}.
+export async function generateConcepts(category: string, positioning: string, count: number = 4) {
+  const prompt = `You are a food retail product development expert. Generate ${count} innovative private-label product concepts for the "${category}" category${positioning ? ` with positioning: ${positioning}` : ''}.
 
 For each concept, provide:
 - name: A catchy product name
 - category: "${category}"
-- description: 2-3 sentence description
-- rationale: Why this concept aligns with market trends
+- description: 1-2 sentence description
 - targetConsumer: Who this is for
-- flavorProfile: Key flavors and taste notes
-- nutritionalPositioning: Health/nutrition angle
+- flavorProfile: Key flavors
+- nutritionalPositioning: Health angle
 - priceTier: budget/mid-tier/premium
 
-Return ONLY valid JSON array format with these exact fields.`
+Return ONLY a valid JSON array.`
 
-  const response = await invokeClaude(prompt, true, 2048) // guardrail: user input
+  const response = await invokeClaude(prompt, true, count <= 3 ? 1500 : 2048) // guardrail: user input
   const jsonMatch = response.match(/\[[\s\S]*\]/)
   const concepts = jsonMatch ? JSON.parse(jsonMatch[0]) : []
   

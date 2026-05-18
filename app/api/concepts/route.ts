@@ -8,10 +8,10 @@ export async function POST(request: Request) {
   if (!user) return unauthorized()
 
   try {
-    const { category, positioning } = await request.json()
+    const { category, positioning, count } = await request.json()
     const sessionId = uuidv4()
     
-    const concepts = await generateConcepts(category, positioning)
+    const concepts = await generateConcepts(category, positioning, count || 4)
     
     return NextResponse.json({ sessionId, concepts })
   } catch (error) {
