@@ -11,7 +11,7 @@ EMAIL_ADDRESS="user@example.com"
 # ENVIRONMENT SETUP
 # ============================================
 echo "============================================"
-echo "Guidance for Generating Food Concepts (SO7292)"
+echo "Guidance for Generating Food Concepts (SO9689)"
 echo "One-Click Deploy Script"
 echo "============================================"
 

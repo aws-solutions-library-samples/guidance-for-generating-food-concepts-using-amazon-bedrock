@@ -20,7 +20,7 @@ export class FoodRetailStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: FoodRetailStackProps) {
     super(scope, id, {
       ...props,
-      description: 'Guidance for Generating Food Concepts Using Amazon Bedrock (SO7292)',
+      description: 'Guidance for Generating Food Concepts Using Amazon Bedrock (SO9689)',
       crossRegionReferences: true,
     })
 

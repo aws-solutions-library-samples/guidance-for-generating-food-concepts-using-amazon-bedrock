@@ -13,12 +13,12 @@ const region = process.env.CDK_DEFAULT_REGION || 'us-west-2'
 const wafStack = new WafStack(app, 'FoodRetailAIDemo-Waf', {
   env: { account, region: 'us-east-1' },
 })
-cdk.Tags.of(wafStack).add('SolutionId', 'SO7292')
+cdk.Tags.of(wafStack).add('SolutionId', 'SO9689')
 
 const stack = new FoodRetailStack(app, 'FoodRetailAIDemo', {
   env: { account, region },
   webAclArn: wafStack.webAclArn,
 })
-cdk.Tags.of(stack).add('SolutionId', 'SO7292')
+cdk.Tags.of(stack).add('SolutionId', 'SO9689')
 
 stack.addDependency(wafStack)

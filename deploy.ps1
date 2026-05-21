@@ -1,5 +1,5 @@
 # ============================================
-# Guidance for Generating Food Concepts (SO7292)
+# Guidance for Generating Food Concepts (SO9689)
 # One-Click Deploy Script (Windows PowerShell)
 # ============================================
 $ErrorActionPreference = "Stop"
@@ -8,7 +8,7 @@ $DEPLOY_REGION = "us-west-2"
 $EMAIL_ADDRESS = "user@example.com"
 
 Write-Host "============================================"
-Write-Host "Guidance for Generating Food Concepts (SO7292)"
+Write-Host "Guidance for Generating Food Concepts (SO9689)"
 Write-Host "One-Click Deploy Script"
 Write-Host "============================================"
 

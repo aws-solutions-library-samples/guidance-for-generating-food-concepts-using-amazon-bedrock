@@ -8,7 +8,7 @@ export class WafStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, {
       ...props,
-      description: 'WAF WebACL for CloudFront - Generating Food Concepts (SO7292)',
+      description: 'WAF WebACL for CloudFront - Generating Food Concepts (SO9689)',
       crossRegionReferences: true,
     })
 
